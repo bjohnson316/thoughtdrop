@@ -148,12 +148,13 @@ dialog h2{margin:0;font-size:20px}
 <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
 <symbol id="i-l" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
 <symbol id="i-r" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+<symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V4M8 8l4-4 4 4M5 13v5a2 2 0 002 2h10a2 2 0 002-2v-5"/></symbol>
 <symbol id="i-rep" viewBox="0 0 24 24"><path d="M4 11V9a3 3 0 013-3h12l-3-3M20 13v2a3 3 0 01-3 3H5l3 3"/></symbol>
 </svg>
 <div class="top"><div class="logo"><b><svg class="i"><use href="#i-send"/></svg></b>ThoughtDrop</div><div class="sync" id="sync"><i></i><span>This device</span></div></div>
 <nav class="tabs" id="tabs"><a href="#feed">Feed</a><a href="#board">Board</a><a href="#calendar">Calendar</a><a href="#swipe">Swipe</a><a href="#prefs">Settings</a></nav>
 <main id="main"><div class="wrap" id="view"></div></main>
-<div class="comp"><form id="cf"><button type="button" class="round mic" id="mic" hidden aria-label="Dictate"><svg class="i"><use href="#i-mic"/></svg></button><textarea id="inp" rows="1" placeholder="Text yourself anything…" aria-label="New note"></textarea><button class="round send" aria-label="Send"><svg class="i"><use href="#i-send"/></svg></button></form>
+<div class="comp"><form id="cf"><button type="button" class="round mic" id="mic" aria-label="Dictate"><svg class="i"><use href="#i-mic"/></svg></button><textarea id="inp" rows="1" placeholder="Text yourself anything…" aria-label="New note"></textarea><button class="round send" aria-label="Send"><svg class="i"><use href="#i-send"/></svg></button></form>
 <div class="hint">Try <b>remind me tomorrow at 9am to call the shop</b> · <b>groceries: eggs, milk</b> · <b>todo</b> · <b>#tags</b></div></div>
 <dialog id="dlg"><form id="ef" method="dialog"><h2>Edit</h2>
 <div class="fld"><label for="eKind">Type</label><select id="eKind"><option value="note">Note</option><option value="task">Task</option><option value="list">List</option><option value="reminder">Reminder</option></select></div>
@@ -328,8 +329,16 @@ function card(n){
   return `<article class="card ${n.pinned?'pin':''} ${n.done?'isdone':''}" data-id="${esc(n.id)}">
 <header><span class="kind">${I(KI[n.kind]||'note')}${KL[n.kind]||'Note'}</span>${n.pinned?`<span class="pinmark">${I('pin')}</span>`:''}<time datetime="${new Date(n.created).toISOString()}">${esc(fmtStamp(n.created))}</time></header>${body}
 <footer>${due?`<span class="due ${overdue(n)?'over':''}">${I('bell')}${n.repeat?'Next: ':''}${esc(fmtDue(due))}</span>`:''}${n.repeat?`<span class="rep">${I('rep')}${esc(Recur.describe(n.repeat))}</span>`:''}${(n.tags||[]).map(t=>`<button class="tag" data-tag="${esc(t)}">#${esc(t)}</button>`).join('')}
-<span class="acts">${can?`<button class="ib ${n.done?'on':''}" data-a="done" aria-label="${n.repeat&&!n.done?'Done for this time':n.done?'Mark not done':'Mark done'}">${I('check')}</button>`:''}<button class="ib ${n.pinned?'on':''}" data-a="pin" aria-label="${n.pinned?'Unpin':'Pin'}">${I('pin')}</button><button class="ib" data-a="arch" aria-label="${n.archived?'Unarchive':'Archive'}">${I('box')}</button><button class="ib" data-a="edit" aria-label="Edit">${I('edit')}</button></span></footer></article>`;
+<span class="acts">${can?`<button class="ib ${n.done?'on':''}" data-a="done" aria-label="${n.repeat&&!n.done?'Done for this time':n.done?'Mark not done':'Mark done'}">${I('check')}</button>`:''}<button class="ib ${n.pinned?'on':''}" data-a="pin" aria-label="${n.pinned?'Unpin':'Pin'}">${I('pin')}</button><button class="ib" data-a="arch" aria-label="${n.archived?'Unarchive':'Archive'}">${I('box')}</button><button class="ib" data-a="share" aria-label="Share">${I('share')}</button><button class="ib" data-a="edit" aria-label="Edit">${I('edit')}</button></span></footer></article>`;
 }
+function shareText(n){const L=[];
+  if(n.kind==='list'){L.push(n.title||'List');(n.items||[]).forEach(i=>L.push((i.d?'☑ ':'☐ ')+i.t))}else L.push(n.text);
+  if(n.due)L.push((n.kind==='task'?'Due: ':'Reminder: ')+fmtDue(new Date(n.due)));
+  if(n.repeat)L.push('Repeats: '+Recur.describe(n.repeat));
+  if(n.tags&&n.tags.length)L.push(n.tags.map(t=>'#'+t).join(' '));return L.join('\n')}
+async function shareNote(n){const text=shareText(n),title=n.kind==='list'?(n.title||'List'):KL[n.kind]||'Note';
+  if(navigator.share){try{await navigator.share({title,text});return}catch(e){if(e&&e.name==='AbortError')return}}
+  try{await navigator.clipboard.writeText(text);toast('Copied — paste it anywhere')}catch(e){toast('Sharing isn’t available here')}}
 function complete(n){if(n.repeat&&!n.done&&n.due){if(Recur.advance(n,Date.now()))return 'Next: '+fmtDue(new Date(n.due));n.done=true;return 'Series finished'}n.done=!n.done;return n.done?'Marked done':'Reopened'}
 const sorted=arr=>arr.sort((a,b)=>(b.pinned-a.pinned)||(b.created-a.created));
 
@@ -467,11 +476,26 @@ const grow=()=>{inp.style.height='auto';inp.style.height=Math.min(inp.scrollHeig
 inp.oninput=grow;
 inp.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('#cf').requestSubmit()}};
 $('#cf').onsubmit=e=>{e.preventDefault();const v=inp.value.trim();if(!v)return;const n=parse(v);put(n,`Saved as ${KL[n.kind].toLowerCase()}${n.due?' · '+fmtDue(new Date(n.due)):''}${n.tags.length?' · #'+n.tags.join(' #'):''}`);inp.value='';grow();if(route()!=='feed'&&route()!=='board')location.hash='feed'};
-function setupDictation(){const mic=$('#mic'),PH=inp.placeholder;mic.hidden=false;
-  dict.onFinal(({text})=>{inp.value=(inp.value+' '+text).trim();grow()});
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition,PH=inp.placeholder;let rec=null;
+function micState(on){listening=on;$('#mic').classList.toggle('on',on);$('#mic').setAttribute('aria-label',on?'Stop dictating':'Dictate');inp.placeholder=on?'Listening… tap the mic to stop':PH}
+function keyboardMic(){inp.focus();toast('Tap the mic on your keyboard to dictate')}
+function setupDictation(){dict.onFinal(({text})=>{inp.value=(inp.value+' '+text).trim();grow()});
   dict.onPartial(({text})=>{inp.placeholder=text||'Listening…'});
-  dict.onState(({state})=>{listening=state==='listening';mic.classList.toggle('on',listening);if(!listening)inp.placeholder=PH});
-  mic.onclick=()=>{if(listening){dict.stop().catch(()=>{});return}dict.start().catch(e=>{if(e&&e.code==='not_granted')mic.hidden=true})}}
+  dict.onState(({state})=>micState(state==='listening'))}
+$('#mic').onclick=()=>{
+  if(dict){if(listening){dict.stop().catch(()=>{});return}dict.start().catch(()=>keyboardMic());return}
+  if(rec){rec.stop();return}
+  if(!SR)return keyboardMic();
+  try{rec=new SR()}catch(e){return keyboardMic()}
+  const base=inp.value.trim();let heard=false;
+  rec.lang=navigator.language||'en-US';rec.interimResults=true;rec.continuous=true;rec.maxAlternatives=1;
+  rec.onresult=e=>{let t='';for(const r of e.results)t+=r[0].transcript;heard=heard||!!t.trim();inp.value=(base+' '+t).trim();grow()};
+  rec.onerror=e=>{const blocked=e.error==='not-allowed'||e.error==='service-not-allowed';
+    toast(blocked?'Microphone is blocked here — allow it in your browser settings, or use the keyboard mic':e.error==='no-speech'?'Didn’t hear anything — try again':'Dictation stopped — try again or use the keyboard mic');
+    if(blocked)setTimeout(()=>inp.focus(),300)};
+  rec.onend=()=>{rec=null;micState(false);if(heard)inp.focus()};
+  try{rec.start();micState(true)}catch(e){rec=null;micState(false);keyboardMic()}
+};
 
 /* ---------- editor ---------- */
 let editing=null;const dlg=$('#dlg');
@@ -525,6 +549,7 @@ document.addEventListener('click',e=>{
   const a=b.dataset.a,cEl=b.closest('[data-id]'),id=cEl&&cEl.dataset.id,o=id&&notes.get(id);
   if(o){const n=clone(o),prev=clone(o);
     if(a==='edit')return openEdit(id);
+    if(a==='share')return shareNote(o);
     if(a==='item'){const it=n.items[+b.dataset.i];if(it){it.d=!it.d;put(n)}return}
     if(a==='done'){const msg=complete(n);put(n);toast(msg,()=>put(prev));return}
     if(a==='pin'){n.pinned=!n.pinned;put(n);return}
@@ -558,7 +583,9 @@ const fired=new Set();
 const dueTick=()=>{let any=false;notes.forEach(n=>{const k=n.id+'@'+n.due;if(overdue(n)&&!fired.has(k)){fired.add(k);any=true;if(!n.notified)localAlert(n).then(ok=>{if(ok){const c=clone(notes.get(n.id)||n);if(!(c.repeat&&Recur.advance(c,Date.now())))c.notified=true;c.updated=Date.now();notes.set(c.id,c);lsSave();push(c.id);queueSync();render()}})}});if(any&&!dlg.open&&document.activeElement!==$('#q'))render()};setInterval(dueTick,20000);
 notes.forEach(n=>{if(overdue(n)&&n.notified)fired.add(n.id+'@'+n.due)});
 
-applyAccent();render();initCloud();gsync();setInterval(()=>{if(!document.hidden)gsync()},60000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)gsync()});
+applyAccent();render();initCloud();
+try{const q=new URLSearchParams(location.search),parts=[q.get('title'),q.get('text'),q.get('url')].filter(Boolean);
+  if(parts.length){const u=q.get('url'),t=q.get('text')||'';inp.value=[q.get('title'),t,u&&!t.includes(u)?u:''].filter(Boolean).join('\n');grow();history.replaceState(null,'',location.pathname+location.hash);inp.focus();toast('Shared in — tap send to save it')}}catch(e){}gsync();setInterval(()=>{if(!document.hidden)gsync()},60000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)gsync()});
 if(location.hostname.endsWith("github.io")&&"serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 }
 </script></body></html>
