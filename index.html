@@ -184,9 +184,9 @@ const DEF={accent:'#ff5a36',triggers:{idea:'ideas',buy:'shopping',grocery:'shopp
 
 /* ---------- storage: this device, plus cloud sync when available ---------- */
 const LS='thoughtdrop.v1';
-let notes=new Map(), settings=clone(DEF), tomb={}, subs={}, col=null, dl=null, dict=null, listening=false;
-try{const o=JSON.parse(localStorage.getItem(LS)||'{}');(o.notes||[]).forEach(n=>n&&n.id&&notes.set(n.id,n));if(o.settings)settings={...settings,...o.settings};if(o.tomb)tomb=o.tomb;if(o.subs)subs=o.subs}catch(e){}
-const lsSave=()=>{try{localStorage.setItem(LS,JSON.stringify({notes:[...notes.values()],settings,tomb,subs}))}catch(e){}};
+let notes=new Map(), settings=clone(DEF), tomb={}, subs={}, nudgeLast=0, col=null, dl=null, dict=null, listening=false;
+try{const o=JSON.parse(localStorage.getItem(LS)||'{}');(o.notes||[]).forEach(n=>n&&n.id&&notes.set(n.id,n));if(o.settings)settings={...settings,...o.settings};if(o.tomb)tomb=o.tomb;if(o.subs)subs=o.subs;nudgeLast=+o.nudgeLast||0}catch(e){}
+const lsSave=()=>{try{localStorage.setItem(LS,JSON.stringify({notes:[...notes.values()],settings,tomb,subs,nudgeLast}))}catch(e){}};
 function cleanNote(x){if(!x||typeof x.id!=='string'||!/^[\w-]{1,64}$/.test(x.id))return null;const n={id:x.id,kind:['note','list','task','reminder'].includes(x.kind)?x.kind:'note',text:String(x.text||''),tags:Array.isArray(x.tags)?x.tags.map(t=>String(t).slice(0,40)):[],created:+x.created||Date.now(),updated:+x.updated||+x.created||Date.now(),due:typeof x.due==='string'&&!isNaN(Date.parse(x.due))?x.due:null,done:!!x.done,pinned:!!x.pinned,archived:!!x.archived,reviewed:!!x.reviewed,notified:!!x.notified};if(x.repeat&&Recur.valid(x.repeat)){const r=x.repeat;n.repeat={freq:r.freq,every:Math.max(1,Math.min(999,+r.every||1)),start:new Date(r.start).toISOString()};if(Array.isArray(r.days))n.repeat.days=r.days.map(Number).filter(d=>d>=0&&d<7);if(+r.day>=1&&+r.day<=31)n.repeat.day=+r.day;if(/^\d{4}-\d{2}-\d{2}$/.test(r.until))n.repeat.until=r.until;if(+r.count>0)n.repeat.count=Math.min(9999,+r.count)}if(x.kind==='list'){n.title=String(x.title||'List');n.items=Array.isArray(x.items)?x.items.map(i=>({t:String(i&&i.t||''),d:!!(i&&i.d)})):[]}return n}
 
 /* ---------- GitHub Gist sync ---------- */
@@ -196,7 +196,7 @@ const gSave=()=>{try{localStorage.setItem(GK,JSON.stringify(gist))}catch(e){}};
 async function gh(path,opt={}){const r=await fetch('https://api.github.com'+path,{...opt,cache:'no-store',headers:{Authorization:'Bearer '+gist.token,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28',...(opt.body?{'Content-Type':'application/json'}:{})}});if(!r.ok){const e=new Error('HTTP '+r.status);e.status=r.status;throw e}return r.status===204?null:r.json()}
 async function findGist(){for(let p=1;p<=10;p++){const l=await gh('/gists?per_page=100&page='+p);const g=l.find(g=>g.files&&g.files[FN]);if(g)return g.id;if(l.length<100)break}return''}
 async function readRemote(){const g=await gh('/gists/'+gist.id);const f=g.files&&g.files[FN];if(!f)return null;let t=f.content;if(f.truncated){const r=await fetch(f.raw_url,{cache:'no-store'});t=await r.text()}try{return JSON.parse(t)}catch(e){return null}}
-const canon=o=>JSON.stringify({n:[...(o.notes||[])].sort((a,b)=>a.id<b.id?-1:1),t:Object.keys(o.tomb||{}).sort().map(k=>[k,o.tomb[k]]),s:o.settings||null,p:Object.keys(o.subs||{}).sort().map(k=>[k,o.subs[k]&&o.subs[k].added])});
+const canon=o=>JSON.stringify({n:[...(o.notes||[])].sort((a,b)=>a.id<b.id?-1:1),t:Object.keys(o.tomb||{}).sort().map(k=>[k,o.tomb[k]]),s:o.settings||null,l:+o.nudgeLast||0,p:Object.keys(o.subs||{}).sort().map(k=>[k,o.subs[k]&&o.subs[k].added])});
 function merge(r){
   if(!r)return false;let ch=false;
   for(const [id,ts] of Object.entries(r.tomb||{}))if(/^[\w-]{1,64}$/.test(id)&&+ts&&!(tomb[id]>=+ts))tomb[id]=+ts;
@@ -204,6 +204,7 @@ function merge(r){
   for(const [id,n] of [...notes])if(tomb[id]>=(n.updated||n.created||0)){notes.delete(id);ch=true}
   for(const [k,v] of Object.entries(r.subs||{}))if(/^[\w-]{1,40}$/.test(k)&&v&&v.sub&&typeof v.sub.endpoint==='string'&&v.sub.endpoint.startsWith('https://')&&!(tomb['sub-'+k]>=(+v.added||0))&&(!subs[k]||(+v.added||0)>(+subs[k].added||0))){subs[k]={sub:v.sub,added:+v.added||0,name:String(v.name||'').slice(0,40)};ch=true}
   for(const k of Object.keys(subs))if(tomb['sub-'+k]>=(+subs[k].added||0)){delete subs[k];ch=true}
+  if(+r.nudgeLast>nudgeLast)nudgeLast=+r.nudgeLast;
   const old=Date.now()-60*864e5;for(const k in tomb)if(tomb[k]<old)delete tomb[k];
   if(r.settings&&(+r.settings.updated||0)>(+settings.updated||0)){settings={...clone(DEF),...r.settings,triggers:typeof r.settings.triggers==='object'&&r.settings.triggers?r.settings.triggers:DEF.triggers};ch=true}
   return ch;
@@ -215,7 +216,7 @@ async function gsync(){
     if(!gist.id){gist.id=await findGist();gSave()}
     let remote=null;if(gist.id){try{remote=await readRemote()}catch(e){if(e.status===404){gist.id='';gSave()}else throw e}}
     const TZ=(Intl.DateTimeFormat().resolvedOptions().timeZone)||'';if(TZ&&settings.tz!==TZ){settings.tz=TZ;settings.updated=Date.now()}
-    const ch=merge(remote),local={app:'thoughtdrop',v:1,notes:[...notes.values()],tomb,settings,subs},body=JSON.stringify(local);
+    const ch=merge(remote),local={app:'thoughtdrop',v:1,notes:[...notes.values()],tomb,settings,subs,nudgeLast},body=JSON.stringify(local);
     if(!gist.id){const g=await gh('/gists',{method:'POST',body:JSON.stringify({description:'ThoughtDrop notes — synced by the app, do not delete',public:false,files:{[FN]:{content:body}}})});gist.id=g.id}
     else if(!remote||canon(remote)!==canon(local))await gh('/gists/'+gist.id,{method:'PATCH',body:JSON.stringify({files:{[FN]:{content:body}}})});
     gist.last=Date.now();gSave();if(ch){lsSave();applyAccent()}setSync('gist');if(ch||route()==='prefs')softRender();
@@ -431,9 +432,14 @@ ${newPriv?`<div class="sec" style="border-color:var(--acc)"><h2>Copy your privat
 ${!vapidPub()?`<p><b>Step 1, one time only:</b> create the push key pair. Do this on one device; the others pick it up through Gist sync.</p><div class="row"><button class="btn p" data-a="mkkey">Create push key</button></div>`:''}
 ${subs[DEV]?`<p><b>On for this device.</b> Devices getting pushes: ${Object.values(subs).map(v=>esc(v.name||'Device')).join(', ')}.</p><div class="row"><button class="btn" data-a="ptest">Send a test</button><button class="btn d" data-a="poff">Turn off here</button></div>`
 :`${isIOS&&!standalone?'<p>On iPhone: tap Share → <b>Add to Home Screen</b>, open ThoughtDrop from the new icon, then turn this on there.</p>':''}${gist.token?'':'<p>Connect Gist sync above first.</p>'}${vapidPub()?'<div class="row"><button class="btn p" data-a="pon">Turn on push notifications</button></div>':''}`}
+${(()=>{const z={on:true,hours:4,quiet:true,qs:22,qe:6,...(settings.nudge||{})},h=x=>new Date(2000,0,1,x).toLocaleTimeString([], {hour:'numeric'}),opts=(v,list,f)=>list.map(x=>`<option value="${x}" ${+v===x?'selected':''}>${f(x)}</option>`).join('');
+  return `<div style="border-top:1px solid var(--line);margin-top:12px;padding-top:12px"><h2 style="font-size:16px">Check-your-feed nudge</h2><p>A push that says how many items are waiting, while anything is still open in your feed.</p>
+  <div class="inl" style="margin-bottom:8px"><label class="inl"><input type="checkbox" id="nzOn" ${z.on?'checked':''} style="width:22px;height:22px"> Nudge me every</label><select id="nzH" style="min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 10px">${opts(z.hours,[1,2,3,4,6,8,12,24],x=>x+(x===1?' hour':' hours'))}</select></div>
+  <div class="inl"><label class="inl"><input type="checkbox" id="nzQ" ${z.quiet?'checked':''} style="width:22px;height:22px"> Quiet from</label><select id="nzQs" style="min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 10px">${opts(z.qs,[...Array(24).keys()],h)}</select> to <select id="nzQe" style="min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 10px">${opts(z.qe,[...Array(24).keys()],h)}</select></div></div>`})()}
 <p style="margin-top:10px">With the app open, alerts are on time. With it closed, GitHub checks every 5 minutes, so a push can land a few minutes late.</p></section>
 <section class="sec"><h2>Export &amp; import</h2><p>${notes.size} notes stored.</p><div class="row"><button class="btn" data-a="csv">Export CSV</button><button class="btn" data-a="json">Export backup (JSON)</button><label class="btn" style="display:flex;align-items:center">Import backup<input type="file" accept=".json,application/json" id="imp" hidden></label></div></section>
 <section class="sec"><h2>Clean up</h2><div class="row"><button class="btn d" data-a="purge">Delete all archived (${[...notes.values()].filter(n=>n.archived).length})</button></div></section>`;
+  ['nzOn','nzH','nzQ','nzQs','nzQe'].forEach(k=>{const el=$('#'+k);if(el)el.onchange=()=>{settings.nudge={on:$('#nzOn').checked,hours:+$('#nzH').value,quiet:$('#nzQ').checked,qs:+$('#nzQs').value,qe:+$('#nzQe').value};saveSettings();toast('Nudge settings saved')}});
   $('#imp').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const o=JSON.parse(await f.text());let k=0;(Array.isArray(o)?o:o.notes||[]).forEach(x=>{const n=cleanNote(x);if(n){n.updated=Date.now();delete tomb[n.id];notes.set(n.id,n);push(n.id);k++}});lsSave();queueSync();render();toast(`Imported ${k} notes`)}catch(err){toast('That file isn’t a ThoughtDrop backup')}};
 }
 const VIEWS={feed:vFeed,board:vBoard,calendar:vCal,swipe:vSwipe,prefs:vPrefs};

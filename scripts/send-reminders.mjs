@@ -45,12 +45,19 @@ for (const n of data.notes || []) {
 const due = (data.notes || []).filter(n => n.due && !n.done && !n.archived && !n.notified
   && Date.parse(n.due) <= now && Date.parse(n.due) > now - DAY);
 console.log(`${due.length} due, ${Object.keys(subs).length} device(s)`);
-if (!due.length && !changed) process.exit(0);
+
+// "Check your feed" nudge: every N hours while anything is open in the feed, outside quiet hours.
+const nz = { on: true, hours: 4, quiet: true, qs: 22, qe: 6, ...((data.settings && data.settings.nudge) || {}) };
+const open = (data.notes || []).filter(n => !n.archived && !n.done).length;
+const hour = new Date().getHours();
+const inQuiet = nz.quiet && (nz.qs > nz.qe ? (hour >= nz.qs || hour < nz.qe) : (hour >= nz.qs && hour < nz.qe));
+const nudge = nz.on && open > 0 && !inQuiet && Object.keys(subs).length > 0
+  && now - (+data.nudgeLast || 0) >= Math.max(1, +nz.hours || 4) * 36e5 - 5 * 60e3; // 5-min slack for schedule jitter
+console.log(`nudge: ${nudge ? 'sending' : 'no'} (${open} open, ${inQuiet ? 'quiet hours' : 'awake'})`);
+if (!due.length && !changed && !nudge) process.exit(0);
 
 const dead = new Set();
-for (const n of due) {
-  const body = n.kind === 'list' ? n.title : n.text;
-  const payload = JSON.stringify({ title: n.kind === 'task' ? 'Task due' : 'Reminder', body, tag: n.id, url: './#feed' });
+async function sendAll(payload) {
   for (const [dev, s] of Object.entries(subs)) {
     if (dead.has(dev)) continue;
     try { await webpush.sendNotification(s.sub, payload, { TTL: 3600, urgency: 'high' }); }
@@ -59,6 +66,14 @@ for (const n of due) {
       if (e.statusCode === 404 || e.statusCode === 410) dead.add(dev);
     }
   }
+}
+if (nudge) {
+  await sendAll(JSON.stringify({ title: 'ThoughtDrop', body: `${open} item${open === 1 ? '' : 's'} in your feed — take a look`, tag: 'nudge', url: './#feed' }));
+  data.nudgeLast = now;
+}
+for (const n of due) {
+  const body = n.kind === 'list' ? n.title : n.text;
+  await sendAll(JSON.stringify({ title: n.kind === 'task' ? 'Task due' : 'Reminder', body, tag: n.id, url: './#feed' }));
   if (!(n.repeat && Recur.advance(n, now))) n.notified = true; // repeating: schedule the next one
   n.updated = now;
 }
