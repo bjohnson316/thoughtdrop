@@ -68,12 +68,12 @@ async function sendAll(payload) {
   }
 }
 if (nudge) {
-  await sendAll(JSON.stringify({ title: 'ThoughtDrop', body: `${open} item${open === 1 ? '' : 's'} in your feed — take a look`, tag: 'nudge', url: './#feed' }));
+  await sendAll(JSON.stringify({ title: 'ThoughtDrop', body: `${open} item${open === 1 ? '' : 's'} in your feed — take a look`, tag: 'nudge', url: './#feed', badge: open }));
   data.nudgeLast = now;
 }
 for (const n of due) {
   const body = n.kind === 'list' ? n.title : n.text;
-  await sendAll(JSON.stringify({ title: n.kind === 'task' ? 'Task due' : 'Reminder', body, tag: n.id, url: './#feed' }));
+  await sendAll(JSON.stringify({ title: n.kind === 'task' ? 'Task due' : 'Reminder', body, tag: n.id, url: './#feed', badge: open }));
   if (!(n.repeat && Recur.advance(n, now))) n.notified = true; // repeating: schedule the next one
   n.updated = now;
 }

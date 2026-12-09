@@ -28,6 +28,7 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 nav.tabs{display:flex;gap:4px;overflow-x:auto;padding:10px max(4vw,14px);max-width:1100px;width:100%;margin:0 auto;scrollbar-width:none}
 nav.tabs a{flex:none;text-decoration:none;color:var(--mute);font-weight:600;padding:9px 14px;border-radius:999px;min-height:40px;display:flex;align-items:center}
 nav.tabs a.on{background:var(--ink);color:var(--bg)}
+.cnt{margin-left:6px;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:var(--acc);color:#fff;font-size:12px;font-weight:800;display:inline-grid;place-items:center}.cnt[hidden]{display:none}
 main{flex:1;overflow-y:auto;width:100%}
 .wrap{max-width:1100px;margin:0 auto;padding:4px max(4vw,14px) 24px}
 .feedwrap{max-width:720px}
@@ -152,7 +153,7 @@ dialog h2{margin:0;font-size:20px}
 <symbol id="i-rep" viewBox="0 0 24 24"><path d="M4 11V9a3 3 0 013-3h12l-3-3M20 13v2a3 3 0 01-3 3H5l3 3"/></symbol>
 </svg>
 <div class="top"><div class="logo"><b><svg class="i"><use href="#i-send"/></svg></b>ThoughtDrop</div><div class="sync" id="sync"><i></i><span>This device</span></div></div>
-<nav class="tabs" id="tabs"><a href="#feed">Feed</a><a href="#board">Board</a><a href="#calendar">Calendar</a><a href="#swipe">Swipe</a><a href="#prefs">Settings</a></nav>
+<nav class="tabs" id="tabs"><a href="#feed">Feed<span class="cnt" id="feedCnt" hidden></span></a><a href="#board">Board</a><a href="#calendar">Calendar</a><a href="#swipe">Swipe</a><a href="#prefs">Settings</a></nav>
 <main id="main"><div class="wrap" id="view"></div></main>
 <div class="comp"><form id="cf"><button type="button" class="round mic" id="mic" aria-label="Dictate"><svg class="i"><use href="#i-mic"/></svg></button><textarea id="inp" rows="1" placeholder="Text yourself anything…" aria-label="New note"></textarea><button class="round send" aria-label="Send"><svg class="i"><use href="#i-send"/></svg></button></form>
 <div class="hint">Try <b>remind me tomorrow at 9am to call the shop</b> · <b>groceries: eggs, milk</b> · <b>todo</b> · <b>#tags</b></div></div>
@@ -444,7 +445,10 @@ ${(()=>{const z={on:true,hours:4,quiet:true,qs:22,qe:6,...(settings.nudge||{})},
 }
 const VIEWS={feed:vFeed,board:vBoard,calendar:vCal,swipe:vSwipe,prefs:vPrefs};
 function route(){const h=location.hash.slice(1);return VIEWS[h]?h:'feed'}
-function render(){const r=route();document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+r));const sy=$('#main').scrollTop;VIEWS[r]();$('#main').scrollTop=sy}
+const activeCount=()=>{let c=0;notes.forEach(n=>{if(!n.archived&&!n.done)c++});return c};let lastBadge=-1;
+function updateBadge(){const c=activeCount(),el=$('#feedCnt');el.hidden=!c;el.textContent=c>99?'99+':c;
+  if(c===lastBadge)return;lastBadge=c;try{if('setAppBadge' in navigator){(c?navigator.setAppBadge(c):navigator.clearAppBadge()).catch(()=>{})}}catch(e){}}
+function render(){updateBadge();const r=route();document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+r));const sy=$('#main').scrollTop;VIEWS[r]();$('#main').scrollTop=sy}
 function applyAccent(){document.documentElement.style.setProperty('--acc',/^#[0-9a-f]{6}$/i.test(settings.accent)?settings.accent:DEF.accent)}
 
 /* ---------- push notifications ---------- */
@@ -459,7 +463,7 @@ async function pushOn(){
   if(!gist.token)return toast('Connect Gist sync first — it carries your reminders to the push sender');
   if(!vapidPub())return toast('Create the push key first (step 1)');
   try{
-    const perm=await Notification.requestPermission();if(perm!=='granted')return toast('Notifications were blocked — allow them in your browser settings');
+    const perm=await Notification.requestPermission();lastBadge=-1;updateBadge();if(perm!=='granted')return toast('Notifications were blocked — allow them in your browser settings');
     const reg=await navigator.serviceWorker.ready;let sub=await reg.pushManager.getSubscription();
     if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(vapidPub())});
     delete tomb['sub-'+DEV];subs[DEV]={sub:sub.toJSON(),added:Date.now(),name:devName()};lsSave();await gsync();render();toast('Push notifications on for this device');
