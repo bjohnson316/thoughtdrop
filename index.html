@@ -69,6 +69,18 @@ main{flex:1;overflow-y:auto;width:100%}
 .acts{margin-left:auto;display:flex;gap:2px}
 .ib{width:40px;height:40px;border:0;background:none;border-radius:12px;display:grid;place-items:center;color:var(--mute)}
 .ib:hover{background:var(--chip)}.ib.on{color:var(--acc)}
+.atts{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
+.thumb{width:88px;height:88px;padding:0;border:0;border-radius:12px;overflow:hidden;background:var(--chip);position:relative}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block}.thumb.miss::after{content:'Not on this device yet';position:absolute;inset:0;display:grid;place-items:center;font-size:11px;color:var(--mute);padding:6px;text-align:center}
+.file{display:flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--chip);border-radius:12px;padding:6px 10px;min-height:44px;max-width:100%;text-align:left}
+.file span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:200px}.file small{color:var(--mute);white-space:nowrap}.file svg{width:16px;height:16px}
+.up{opacity:.6}
+#pend{max-width:720px;margin:0 auto 8px;display:flex;gap:6px;flex-wrap:wrap}#pend:empty{display:none}
+.pchip{display:flex;align-items:center;gap:6px;background:var(--chip);border-radius:12px;padding:4px 4px 4px 10px;font-size:14px;max-width:100%}.pchip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:180px}.pchip button{width:32px;height:32px;border:0;background:none;color:var(--mute);display:grid;place-items:center}.pchip svg{width:16px;height:16px}
+#viewer{position:fixed;inset:0;background:#000e;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px}#viewer[hidden]{display:none}
+#viewer img{max-width:100%;max-height:76vh;object-fit:contain;border-radius:8px}#viewer .vname{color:#fff;font-weight:600;text-align:center;overflow-wrap:anywhere}
+#viewer .row{justify-content:center}#viewer .btn{background:#ffffff1f;color:#fff;border-color:#ffffff33}
+.clip{background:var(--chip)}
 .empty{text-align:center;color:var(--mute);padding:36px 10px}
 .empty h2{color:var(--ink);font-size:26px;line-height:1.1;margin:0 0 8px;text-wrap:balance}
 .ex{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:14px}
@@ -150,12 +162,13 @@ dialog h2{margin:0;font-size:20px}
 <symbol id="i-l" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
 <symbol id="i-r" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
 <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V4M8 8l4-4 4 4M5 13v5a2 2 0 002 2h10a2 2 0 002-2v-5"/></symbol>
+<symbol id="i-clip" viewBox="0 0 24 24"><path d="M20 11l-8.5 8.5a5 5 0 01-7-7L13 4a3.5 3.5 0 015 5l-8.5 8.5a2 2 0 01-3-3L14 7"/></symbol>
 <symbol id="i-rep" viewBox="0 0 24 24"><path d="M4 11V9a3 3 0 013-3h12l-3-3M20 13v2a3 3 0 01-3 3H5l3 3"/></symbol>
 </svg>
 <div class="top"><div class="logo"><b><svg class="i"><use href="#i-send"/></svg></b>ThoughtDrop</div><div class="sync" id="sync"><i></i><span>This device</span></div></div>
 <nav class="tabs" id="tabs"><a href="#feed">Feed<span class="cnt" id="feedCnt" hidden></span></a><a href="#board">Board</a><a href="#calendar">Calendar</a><a href="#swipe">Swipe</a><a href="#prefs">Settings</a></nav>
 <main id="main"><div class="wrap" id="view"></div></main>
-<div class="comp"><form id="cf"><button type="button" class="round mic" id="mic" aria-label="Dictate"><svg class="i"><use href="#i-mic"/></svg></button><textarea id="inp" rows="1" placeholder="Text yourself anything…" aria-label="New note"></textarea><button class="round send" aria-label="Send"><svg class="i"><use href="#i-send"/></svg></button></form>
+<div class="comp"><div id="pend"></div><form id="cf"><button type="button" class="round clip" id="clipBtn" aria-label="Attach files"><svg class="i"><use href="#i-clip"/></svg></button><input type="file" id="fileIn" multiple hidden><button type="button" class="round mic" id="mic" aria-label="Dictate"><svg class="i"><use href="#i-mic"/></svg></button><textarea id="inp" rows="1" placeholder="Text yourself anything…" aria-label="New note"></textarea><button class="round send" aria-label="Send"><svg class="i"><use href="#i-send"/></svg></button></form>
 <div class="hint">Try <b>remind me tomorrow at 9am to call the shop</b> · <b>groceries: eggs, milk</b> · <b>todo</b> · <b>#tags</b></div></div>
 <dialog id="dlg"><form id="ef" method="dialog"><h2>Edit</h2>
 <div class="fld"><label for="eKind">Type</label><select id="eKind"><option value="note">Note</option><option value="task">Task</option><option value="list">List</option><option value="reminder">Reminder</option></select></div>
@@ -168,8 +181,10 @@ dialog h2{margin:0;font-size:20px}
 <div class="fld" id="eWdBox"><label>On these days</label><div class="wd" id="eWd"></div></div>
 <div class="fld inl"><label for="eEnd" style="margin:0">Ends</label><select id="eEnd"><option value="never">Never</option><option value="until">On date</option><option value="count">After</option></select><input id="eUntil" type="date" hidden><input id="eCount" type="number" min="1" max="9999" value="12" style="width:90px" hidden><span id="eTimes" hidden>times</span></div>
 <p class="meta" id="ePrev" style="margin:0"></p></div>
+<div class="fld"><label>Attachments</label><div class="atts" id="eAtts"></div><button type="button" class="btn" id="eAdd">+ Add files</button><input type="file" id="eFile" multiple hidden></div>
 <div class="row"><button type="button" class="btn d" id="eDel">Delete</button><span style="flex:1"></span><button type="button" class="btn" id="eCancel">Cancel</button><button class="btn p" id="eSave">Save</button></div>
 </form></dialog>
+<div id="viewer" hidden role="dialog" aria-label="Attachment"><div id="vbody"></div><div class="vname" id="vname"></div><div class="row"><button class="btn" id="vShare">Share / Save</button><button class="btn" id="vOpen">Open</button><button class="btn" id="vClose">Close</button></div></div>
 <div class="toast" id="toast" hidden role="status"><span id="tmsg"></span><button id="tundo" hidden>Undo</button></div>
 <script src="recur.js"></script>
 <script>
@@ -188,7 +203,8 @@ const LS='thoughtdrop.v1';
 let notes=new Map(), settings=clone(DEF), tomb={}, subs={}, nudgeLast=0, col=null, dl=null, dict=null, listening=false;
 try{const o=JSON.parse(localStorage.getItem(LS)||'{}');(o.notes||[]).forEach(n=>n&&n.id&&notes.set(n.id,n));if(o.settings)settings={...settings,...o.settings};if(o.tomb)tomb=o.tomb;if(o.subs)subs=o.subs;nudgeLast=+o.nudgeLast||0}catch(e){}
 const lsSave=()=>{try{localStorage.setItem(LS,JSON.stringify({notes:[...notes.values()],settings,tomb,subs,nudgeLast}))}catch(e){}};
-function cleanNote(x){if(!x||typeof x.id!=='string'||!/^[\w-]{1,64}$/.test(x.id))return null;const n={id:x.id,kind:['note','list','task','reminder'].includes(x.kind)?x.kind:'note',text:String(x.text||''),tags:Array.isArray(x.tags)?x.tags.map(t=>String(t).slice(0,40)):[],created:+x.created||Date.now(),updated:+x.updated||+x.created||Date.now(),due:typeof x.due==='string'&&!isNaN(Date.parse(x.due))?x.due:null,done:!!x.done,pinned:!!x.pinned,archived:!!x.archived,reviewed:!!x.reviewed,notified:!!x.notified};if(x.repeat&&Recur.valid(x.repeat)){const r=x.repeat;n.repeat={freq:r.freq,every:Math.max(1,Math.min(999,+r.every||1)),start:new Date(r.start).toISOString()};if(Array.isArray(r.days))n.repeat.days=r.days.map(Number).filter(d=>d>=0&&d<7);if(+r.day>=1&&+r.day<=31)n.repeat.day=+r.day;if(/^\d{4}-\d{2}-\d{2}$/.test(r.until))n.repeat.until=r.until;if(+r.count>0)n.repeat.count=Math.min(9999,+r.count)}if(x.kind==='list'){n.title=String(x.title||'List');n.items=Array.isArray(x.items)?x.items.map(i=>({t:String(i&&i.t||''),d:!!(i&&i.d)})):[]}return n}
+function cleanNote(x){if(!x||typeof x.id!=='string'||!/^[\w-]{1,64}$/.test(x.id))return null;const n={id:x.id,kind:['note','list','task','reminder'].includes(x.kind)?x.kind:'note',text:String(x.text||''),tags:Array.isArray(x.tags)?x.tags.map(t=>String(t).slice(0,40)):[],created:+x.created||Date.now(),updated:+x.updated||+x.created||Date.now(),due:typeof x.due==='string'&&!isNaN(Date.parse(x.due))?x.due:null,done:!!x.done,pinned:!!x.pinned,archived:!!x.archived,reviewed:!!x.reviewed,notified:!!x.notified};if(x.repeat&&Recur.valid(x.repeat)){const r=x.repeat;n.repeat={freq:r.freq,every:Math.max(1,Math.min(999,+r.every||1)),start:new Date(r.start).toISOString()};if(Array.isArray(r.days))n.repeat.days=r.days.map(Number).filter(d=>d>=0&&d<7);if(+r.day>=1&&+r.day<=31)n.repeat.day=+r.day;if(/^\d{4}-\d{2}-\d{2}$/.test(r.until))n.repeat.until=r.until;if(+r.count>0)n.repeat.count=Math.min(9999,+r.count)}if(Array.isArray(x.attachments)){const as=x.attachments.filter(a=>a&&/^[\w-]{1,64}$/.test(a.id)).slice(0,50).map(a=>{const o={id:a.id,name:String(a.name||'file').slice(0,200),type:String(a.type||'').slice(0,100),size:+a.size||0};if(/^[0-9a-f]{20,40}$/.test(a.gid))o.gid=a.gid;if(typeof a.raw==='string'&&a.raw.startsWith('https://gist.githubusercontent.com/'))o.raw=a.raw;return o});if(as.length)n.attachments=as}
+  if(x.kind==='list'){n.title=String(x.title||'List');n.items=Array.isArray(x.items)?x.items.map(i=>({t:String(i&&i.t||''),d:!!(i&&i.d)})):[]}return n}
 
 /* ---------- GitHub Gist sync ---------- */
 const GK='thoughtdrop.gist',FN='thoughtdrop.json';let gist={token:'',id:'',last:0};
@@ -222,7 +238,7 @@ async function gsync(){
     else if(!remote||canon(remote)!==canon(local))await gh('/gists/'+gist.id,{method:'PATCH',body:JSON.stringify({files:{[FN]:{content:body}}})});
     gist.last=Date.now();gSave();if(ch){lsSave();applyAccent()}setSync('gist');if(ch||route()==='prefs')softRender();
   }catch(e){setSync(e.status===401||e.status===403?'badtoken':'offline')}
-  finally{gBusy=false;if(gAgain){gAgain=false;gsync()}}
+  finally{gBusy=false;if(gAgain){gAgain=false;gsync()}else{uploadPending();processAttDel()}}
 }
 const queueSync=()=>{if(!gist.token)return;clearTimeout(gT);gT=setTimeout(gsync,2000)};
 function softRender(){const a=document.activeElement;if(dlg.open||(a&&/INPUT|TEXTAREA/.test(a.tagName)&&a.id!=='inp'))return;render()}
@@ -235,7 +251,7 @@ async function push(id){
   finally{w.busy=false}
 }
 function put(n,msg){n.updated=Date.now();delete tomb[n.id];notes.set(n.id,n);lsSave();push(n.id);queueSync();render();if(msg)toast(msg)}
-function del(id){notes.delete(id);tomb[id]=Date.now();lsSave();push(id);queueSync();render()}
+function del(id){const dn=notes.get(id);if(dn&&dn.attachments)queueAttDel(dn.attachments.map(a=>({id:a.id,gid:a.gid})));notes.delete(id);tomb[id]=Date.now();lsSave();push(id);queueSync();render()}
 function saveSettings(){settings.updated=Date.now();lsSave();push('_settings');queueSync();applyAccent()}
 function setSync(s){const el=$('#sync');el.className='sync '+(s==='synced'?'ok':s==='offline'?'bad':'');el.className='sync '+(s==='synced'||s==='gist'?'ok':s==='offline'||s==='badtoken'?'bad':'');el.lastChild.textContent={synced:'Synced',gist:'Synced to Gist',badtoken:'Gist token rejected',connecting:'Syncing…',offline:'Offline — saving here',local:'This device'}[s]}
 async function initCloud(){
@@ -326,7 +342,8 @@ function card(n){
   const due=n.due?new Date(n.due):null;let body;
   if(n.kind==='list'){const it=n.items||[],dn=it.filter(x=>x.d).length;
     body=`<h3>${esc(n.title||'List')}</h3><ul class="items">${it.map((x,i)=>`<li><button class="tick ${x.d?'on':''}" data-a="item" data-i="${i}" aria-label="Toggle ${esc(x.t)}">${I('check')}</button><span class="${x.d?'struck':''}">${linkify(x.t)}</span></li>`).join('')}</ul><p class="meta">${dn} of ${it.length} done</p>`;
-  }else body=`<p class="txt ${n.done?'struck':''}">${linkify(n.text)}</p>`;
+  }else body=n.text||!n.attachments?`<p class="txt ${n.done?'struck':''}">${linkify(n.text)}</p>`:'';
+  body+=attHTML(n);
   const can=n.kind==='task'||n.kind==='reminder';
   return `<article class="card ${n.pinned?'pin':''} ${n.done?'isdone':''}" data-id="${esc(n.id)}">
 <header><span class="kind">${I(KI[n.kind]||'note')}${KL[n.kind]||'Note'}</span>${n.pinned?`<span class="pinmark">${I('pin')}</span>`:''}<time datetime="${new Date(n.created).toISOString()}">${esc(fmtStamp(n.created))}</time></header>${body}
@@ -337,8 +354,21 @@ function shareText(n){const L=[];
   if(n.kind==='list'){L.push(n.title||'List');(n.items||[]).forEach(i=>L.push((i.d?'☑ ':'☐ ')+i.t))}else L.push(n.text);
   if(n.due)L.push((n.kind==='task'?'Due: ':'Reminder: ')+fmtDue(new Date(n.due)));
   if(n.repeat)L.push('Repeats: '+Recur.describe(n.repeat));
+  if(n.attachments&&n.attachments.length)L.push('📎 '+n.attachments.map(a=>a.name).join(', '));
   if(n.tags&&n.tags.length)L.push(n.tags.map(t=>'#'+t).join(' '));return L.join('\n')}
+let vAtt=null;
+async function openViewer(a){vAtt=a;const u=await attURL(a);if(!u)return toast('That file isn’t on this device yet — connect Gist sync');
+  $('#vbody').innerHTML=isImg(a)?`<img alt="${esc(a.name)}" src="${u}">`:`<div class="file" style="background:#ffffff1f;color:#fff;border:0">${I('clip')}<span>${esc(a.name)}</span><small style="color:#ccc">${esc(fmtSize(a.size))}</small></div>`;
+  $('#vname').textContent=isImg(a)?a.name:'';$('#viewer').hidden=false}
+$('#vClose').onclick=()=>{$('#viewer').hidden=true;vAtt=null};
+$('#viewer').onclick=e=>{if(e.target.id==='viewer'){$('#viewer').hidden=true;vAtt=null}};
+$('#vOpen').onclick=async()=>{const u=vAtt&&await attURL(vAtt);if(u){const w=window.open(u,'_blank');if(!w)location.href=u}};
+$('#vShare').onclick=async()=>{const a=vAtt;if(!a)return;const b=await attBlob(a);if(!b)return;const f=new File([b],a.name,{type:a.type});
+  if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:a.name})}catch(e){}return}
+  const l=document.createElement('a');l.href=await attURL(a);l.download=a.name;document.body.appendChild(l);l.click();l.remove()};
 async function shareNote(n){const text=shareText(n),title=n.kind==='list'?(n.title||'List'):KL[n.kind]||'Note';
+  if(n.attachments&&n.attachments.length&&navigator.canShare){try{const files=[];for(const a of n.attachments){const b=await attBlob(a);if(b)files.push(new File([b],a.name,{type:a.type}))}
+    if(files.length&&navigator.canShare({files,text})){await navigator.share({title,text,files});return}}catch(e){if(e&&e.name==='AbortError')return}}
   if(navigator.share){try{await navigator.share({title,text});return}catch(e){if(e&&e.name==='AbortError')return}}
   try{await navigator.clipboard.writeText(text);toast('Copied — paste it anywhere')}catch(e){toast('Sharing isn’t available here')}}
 function complete(n){if(n.repeat&&!n.done&&n.due){if(Recur.advance(n,Date.now()))return 'Next: '+fmtDue(new Date(n.due));n.done=true;return 'Series finished'}n.done=!n.done;return n.done?'Marked done':'Reopened'}
@@ -355,7 +385,7 @@ function vFeed(){
     if(st.f==='done'&&!n.done)return false;
     if(['note','list','task','reminder'].includes(st.f)&&n.kind!==st.f)return false;
     if(st.tag&&!(n.tags||[]).includes(st.tag))return false;
-    if(q&&![n.text,n.title,...(n.items||[]).map(i=>i.t),...(n.tags||[])].join(' ').toLowerCase().includes(q))return false;
+    if(q&&![n.text,n.title,...(n.items||[]).map(i=>i.t),...(n.tags||[]),...(n.attachments||[]).map(a=>a.name)].join(' ').toLowerCase().includes(q))return false;
     return true}));
   const due=st.f==='all'&&!q&&!st.tag?all.filter(overdue):[];
   const segs=[['all','All'],['note','Notes'],['list','Lists'],['task','Tasks'],['reminder','Reminders'],['done','Done'],['archived','Archived']];
@@ -448,8 +478,49 @@ function route(){const h=location.hash.slice(1);return VIEWS[h]?h:'feed'}
 const activeCount=()=>{let c=0;notes.forEach(n=>{if(!n.archived&&!n.done)c++});return c};let lastBadge=-1;
 function updateBadge(){const c=activeCount(),el=$('#feedCnt');el.hidden=!c;el.textContent=c>99?'99+':c;
   if(c===lastBadge)return;lastBadge=c;try{if('setAppBadge' in navigator){(c?navigator.setAppBadge(c):navigator.clearAppBadge()).catch(()=>{})}}catch(e){}}
-function render(){updateBadge();const r=route();document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+r));const sy=$('#main').scrollTop;VIEWS[r]();$('#main').scrollTop=sy}
+function render(){setTimeout(()=>hydrate(),0);updateBadge();const r=route();document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+r));const sy=$('#main').scrollTop;VIEWS[r]();$('#main').scrollTop=sy}
 function applyAccent(){document.documentElement.style.setProperty('--acc',/^#[0-9a-f]{6}$/i.test(settings.accent)?settings.accent:DEF.accent)}
+
+/* ---------- attachments ---------- */
+const MAXB=10*1024*1024;
+const idb=(()=>{let p=null;const open=()=>p||(p=new Promise((res,rej)=>{try{const r=indexedDB.open('thoughtdrop',1);r.onupgradeneeded=()=>r.result.createObjectStore('att');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}}));
+  const tx=(m,f)=>open().then(db=>new Promise((res,rej)=>{const t=db.transaction('att',m),q=f(t.objectStore('att'));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)}));
+  return{get:k=>tx('readonly',s=>s.get(k)),put:(k,v)=>tx('readwrite',s=>s.put(v,k)),del:k=>tx('readwrite',s=>s.delete(k))}})();
+const memBlobs=new Map(),urls=new Map();
+const fmtSize=b=>b<1024?b+' B':b<1048576?Math.round(b/1024)+' KB':(b/1048576).toFixed(1)+' MB';
+const isImg=a=>/^image\//.test(a.type||'');
+const toB64=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]||'');r.onerror=()=>rej(r.error);r.readAsDataURL(b)});
+function fromB64(t,type){const bin=atob(t.trim()),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new Blob([u],{type:type||'application/octet-stream'})}
+async function shrink(f){
+  if(!/^image\/(jpeg|png|webp|heic|heif)$/i.test(f.type)||!window.createImageBitmap)return f;
+  try{const bmp=await createImageBitmap(f),sc=Math.min(1,1600/Math.max(bmp.width,bmp.height));if(sc===1&&f.size<1.5e6)return f;
+    const c=document.createElement('canvas');c.width=Math.round(bmp.width*sc);c.height=Math.round(bmp.height*sc);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);
+    const b=await new Promise(r=>c.toBlob(r,'image/jpeg',0.82));return b&&b.size<f.size?new File([b],f.name.replace(/\.\w+$/,'')+'.jpg',{type:'image/jpeg'}):f}catch(e){return f}}
+async function prepFiles(files){const out=[];for(const f of files){const b=await shrink(f);if(b.size>MAXB){toast(`${f.name} is over 10 MB — skipped`);continue}
+  const a={id:'a'+uid(),name:b.name||f.name||'file',type:b.type||f.type||'application/octet-stream',size:b.size};memBlobs.set(a.id,b);try{await idb.put(a.id,b)}catch(e){}out.push(a)}return out}
+async function attBlob(a){if(memBlobs.has(a.id))return memBlobs.get(a.id);let b=null;try{b=await idb.get(a.id)}catch(e){}if(b){memBlobs.set(a.id,b);return b}
+  let t=null;try{if(a.raw){const r=await fetch(a.raw,{cache:'force-cache'});if(r.ok)t=await r.text()}}catch(e){}
+  if(!t&&a.gid&&gist.token){try{const g=await gh('/gists/'+a.gid),f=Object.values(g.files||{})[0];if(f)t=f.truncated?await (await fetch(f.raw_url)).text():f.content}catch(e){}}
+  if(!t)return null;b=fromB64(t,a.type);memBlobs.set(a.id,b);try{await idb.put(a.id,b)}catch(e){}return b}
+async function attURL(a){if(urls.has(a.id))return urls.get(a.id);const b=await attBlob(a);if(!b)return null;const u=URL.createObjectURL(b);urls.set(a.id,u);return u}
+function attHTML(n){const as=n.attachments||[];if(!as.length)return'';const up=a=>!a.gid&&gist.token?' up':'';
+  return `<div class="atts">${as.filter(isImg).map(a=>`<button class="thumb${up(a)}" data-att="${esc(a.id)}" aria-label="Open ${esc(a.name)}"><img data-src="${esc(a.id)}" alt="${esc(a.name)}"></button>`).join('')}${as.filter(a=>!isImg(a)).map(a=>`<button class="file${up(a)}" data-att="${esc(a.id)}">${I('clip')}<span>${esc(a.name)}</span><small>${esc(fmtSize(a.size))}</small></button>`).join('')}</div>`}
+function findAtt(id){for(const n of notes.values())for(const a of n.attachments||[])if(a.id===id)return a;return null}
+function hydrate(root=document){root.querySelectorAll('img[data-src]:not([src])').forEach(async img=>{const a=findAtt(img.dataset.src);const u=a&&await attURL(a);if(u)img.src=u;else img.parentElement.classList.add('miss')})}
+let upBusy=false;
+async function uploadPending(){if(!gist.token||upBusy)return;upBusy=true;let did=0;
+  try{for(const n of [...notes.values()])for(const a of n.attachments||[]){if(a.gid)continue;const b=await attBlob(a);if(!b)continue;
+    const fn='td-'+a.id+'.b64',g=await gh('/gists',{method:'POST',body:JSON.stringify({description:'ThoughtDrop attachment — '+a.name,public:false,files:{[fn]:{content:await toB64(b)}}})});
+    const cur=notes.get(n.id),ca=cur&&(cur.attachments||[]).find(x=>x.id===a.id);
+    if(!ca){queueAttDel([{id:a.id,gid:g.id}]);continue}
+    const c=clone(cur),cc=c.attachments.find(x=>x.id===a.id);cc.gid=g.id;cc.raw=(g.files[fn]||{}).raw_url||'';put(c);did++}}
+  catch(e){if(!uploadPending.warned){uploadPending.warned=1;toast('Couldn’t upload an attachment yet — will retry')}}finally{upBusy=false;if(did){clearTimeout(gT);setTimeout(gsync,50)}}}
+const AD='thoughtdrop.attdel';
+function queueAttDel(list){try{const q=JSON.parse(localStorage.getItem(AD)||'[]');list.forEach(x=>q.push({...x,at:Date.now()}));localStorage.setItem(AD,JSON.stringify(q))}catch(e){}}
+async function processAttDel(){let q;try{q=JSON.parse(localStorage.getItem(AD)||'[]')}catch(e){return}if(!q.length)return;const keep=[];
+  for(const x of q){if(findAtt(x.id)){continue}if(Date.now()-x.at<30000){keep.push(x);continue}
+    try{memBlobs.delete(x.id);await idb.del(x.id)}catch(e){}if(x.gid&&gist.token){try{await gh('/gists/'+x.gid,{method:'DELETE'})}catch(e){if(e.status!==404){keep.push(x);continue}}}}
+  try{localStorage.setItem(AD,JSON.stringify(keep))}catch(e){}}
 
 /* ---------- push notifications ---------- */
 const vapidPub=()=>settings.vapid&&typeof settings.vapid.pub==='string'?settings.vapid.pub:'';
@@ -485,7 +556,15 @@ function toast(msg,undo){const t=$('#toast'),u=$('#tundo');$('#tmsg').textConten
 const grow=()=>{inp.style.height='auto';inp.style.height=Math.min(inp.scrollHeight,160)+'px'};
 inp.oninput=grow;
 inp.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('#cf').requestSubmit()}};
-$('#cf').onsubmit=e=>{e.preventDefault();const v=inp.value.trim();if(!v)return;const n=parse(v);put(n,`Saved as ${KL[n.kind].toLowerCase()}${n.due?' · '+fmtDue(new Date(n.due)):''}${n.tags.length?' · #'+n.tags.join(' #'):''}`);inp.value='';grow();if(route()!=='feed'&&route()!=='board')location.hash='feed'};
+let pend=[];
+function showPend(){$('#pend').innerHTML=pend.map((f,i)=>`<span class="pchip">${I('clip')}<span>${esc(f.name)}</span><button type="button" data-unpend="${i}" aria-label="Remove ${esc(f.name)}">${I('x')}</button></span>`).join('')}
+$('#clipBtn').onclick=()=>$('#fileIn').click();
+$('#fileIn').onchange=e=>{pend.push(...e.target.files);e.target.value='';showPend();inp.focus()};
+$('#cf').onsubmit=async e=>{e.preventDefault();const v=inp.value.trim();if(!v&&!pend.length)return;
+  const files=pend;pend=[];showPend();inp.value='';grow();
+  const n=v?parse(v):{id:uid(),kind:'note',text:'',tags:[],created:Date.now(),done:false,pinned:false,archived:false,reviewed:false,due:null};
+  if(files.length){const as=await prepFiles(files);if(as.length)n.attachments=as;else if(!v)return;if(!gist.token)setTimeout(()=>toast('Attachments stay on this device until Gist sync is on'),2300)}
+  put(n,`Saved as ${KL[n.kind].toLowerCase()}${n.due?' · '+fmtDue(new Date(n.due)):''}${n.tags.length?' · #'+n.tags.join(' #'):''}${n.attachments?' · '+n.attachments.length+' file'+(n.attachments.length>1?'s':''):''}`);queueSync();if(route()!=='feed'&&route()!=='board')location.hash='feed'};
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition,PH=inp.placeholder;let rec=null;
 function micState(on){listening=on;$('#mic').classList.toggle('on',on);$('#mic').setAttribute('aria-label',on?'Stop dictating':'Dictate');inp.placeholder=on?'Listening… tap the mic to stop':PH}
 function keyboardMic(){inp.focus();toast('Tap the mic on your keyboard to dictate')}
@@ -517,7 +596,12 @@ function openEdit(id){const n=notes.get(id);if(!n)return;editing=id;$('#eKind').
   const r=n.repeat||{};$('#eRep').value=r.freq||'';$('#eEvery').value=r.every||1;
   $('#eWd').innerHTML=Recur.DAYS.map((x,i)=>`<button type="button" data-wd="${i}" class="${(r.days||(d&&r.freq==='weekly'?[d.getDay()]:[])).includes(i)?'on':''}" aria-label="${x}">${x[0]}</button>`).join('');
   $('#eEnd').value=r.until?'until':r.count?'count':'never';$('#eUntil').value=r.until||'';$('#eCount').value=r.count||12;repUI();
+  eAtts=clone(n.attachments||[]);eNew=[];showEAtts();
   try{dlg.showModal()}catch(e){dlg.setAttribute('open','')}}
+let eAtts=[],eNew=[];
+function showEAtts(){$('#eAtts').innerHTML=[...eAtts.map((a,i)=>[a.name,a.size,'o'+i]),...eNew.map((f,i)=>[f.name,f.size,'n'+i])].map(([nm,sz,k])=>`<span class="pchip">${I('clip')}<span>${esc(nm)}</span><small>${esc(fmtSize(sz))}</small><button type="button" data-eunatt="${k}" aria-label="Remove ${esc(nm)}">${I('x')}</button></span>`).join('')||'<span class="meta">None</span>'}
+$('#eAdd').onclick=()=>$('#eFile').click();
+$('#eFile').onchange=e=>{eNew.push(...e.target.files);e.target.value='';showEAtts()};
 function readRep(){const f=$('#eRep').value;if(!f)return null;const r={freq:f,every:Math.max(1,Math.min(999,+$('#eEvery').value||1))};
   if(f==='weekly'){const ds=[...document.querySelectorAll('#eWd .on')].map(b=>+b.dataset.wd);if(ds.length)r.days=ds}
   const dv=$('#eDue').value;if(f==='monthly'&&dv)r.day=new Date(dv).getDate();
@@ -531,7 +615,7 @@ function repUI(){const f=$('#eRep').value,box=$('#eRepBox');box.hidden=!f;box.st
   $('#ePrev').textContent=Recur.describe(r)+'. Next: '+(nx.length?nx.map(x=>fmtDue(x)).join(' · '):'none — the series has ended')+(r.until||r.count?` (${all} in all)`:'');}
 ['eRep','eEvery','eEnd','eUntil','eCount','eDue'].forEach(id=>{$('#'+id).addEventListener('input',repUI);$('#'+id).addEventListener('change',repUI)});
 $('#eKind').onchange=()=>{$('#eHint').textContent=$('#eKind').value==='list'?'(first line = title, one item per line, “x ” = done)':''};
-$('#ef').onsubmit=e=>{e.preventDefault();const o=notes.get(editing);if(!o)return dlg.close();const n=clone(o),k=$('#eKind').value,txt=$('#eText').value.trim();
+$('#ef').onsubmit=async e=>{e.preventDefault();const o=notes.get(editing);if(!o)return dlg.close();const n=clone(o),k=$('#eKind').value,txt=$('#eText').value.trim();
   n.kind=k;if(k==='list'){const ls=txt.split('\n').map(s=>s.trim()).filter(Boolean);n.title=(ls.shift()||'List');n.items=ls.map(l=>({d:/^x\s/i.test(l),t:l.replace(/^(x|-|\*|•)\s+/i,'')}));n.text=''}
   else{n.text=txt||(o.kind==='list'?[o.title,...(o.items||[]).map(i=>i.t)].join('\n'):'');delete n.items;delete n.title}
   n.tags=[...new Set($('#eTags').value.split(/[\s,]+/).map(t=>t.replace(/^#/,'').toLowerCase()).filter(Boolean))];
@@ -539,13 +623,18 @@ $('#ef').onsubmit=e=>{e.preventDefault();const o=notes.get(editing);if(!o)return
   const r=readRep();if(r){if(!n.due){toast('Pick a date and time for the first reminder');return}r.start=n.due;n.repeat=r;if(n.kind!=='task')n.kind='reminder';delete n.items;delete n.title;n.text=n.text||'Reminder';
     const f=Recur.list(r,new Date(n.due),new Date(Date.parse(n.due)+200*365*864e5),1)[0];if(f)n.due=f.toISOString();else n.done=true;
     if(!n.done&&new Date(n.due)<new Date()&&!Recur.advance(n,Date.now()))n.done=true}else delete n.repeat;
-  put(n,'Saved');dlg.close()};
+  const gone=(o.attachments||[]).filter(a=>!eAtts.some(x=>x.id===a.id));if(gone.length)queueAttDel(gone.map(a=>({id:a.id,gid:a.gid})));
+  const added=eNew.length?await prepFiles(eNew):[];n.attachments=[...eAtts,...added];if(!n.attachments.length)delete n.attachments;
+  put(n,'Saved');dlg.close();if(added.length)queueSync()};
 $('#eCancel').onclick=()=>dlg.close();
 $('#eDel').onclick=()=>{const o=clone(notes.get(editing));dlg.close();if(!o)return;del(o.id);toast('Deleted',()=>put(o))};
 
 /* ---------- clicks ---------- */
 document.addEventListener('click',e=>{
   const t=e.target;let b;
+  if(b=t.closest('[data-unpend]')){pend.splice(+b.dataset.unpend,1);showPend();return}
+  if(b=t.closest('[data-eunatt]')){const k=b.dataset.eunatt,i=+k.slice(1);(k[0]==='o'?eAtts:eNew).splice(i,1);showEAtts();return}
+  if(b=t.closest('[data-att]')){const a=findAtt(b.dataset.att);if(a)openViewer(a);return}
   if(b=t.closest('[data-wd]')){b.classList.toggle('on');repUI();return}
   if(b=t.closest('[data-ex]')){inp.value=b.dataset.ex;grow();inp.focus();return}
   if(b=t.closest('[data-f]')){st.f=b.dataset.f;render();return}
